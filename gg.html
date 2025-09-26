@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Infinite Car Racer</title>
+
+  <!-- Google Font (optional) -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --bg1:#0f1724;
+      --bg2:#041229;
+      --accent:#06b6d4;
+      --road:#25272b;
+      --grass:#0f7a1a;
+      --hud:#00000066;
+      --glass: rgba(255,255,255,0.14);
+      --btn-bg: rgba(255,255,255,0.06);
+      --btn-hover: rgba(255,255,255,0.12);
+    }
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+    body{
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:24px;
+      background:linear-gradient(180deg,var(--bg1),var(--bg2) 60%);
+      color:#fff;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+
+    .game-shell{
+      width:100%;
+      max-width:1100px;
+      height:720px;
+      border-radius:18px;
+      box-shadow: 0 20px 60px rgba(2,6,23,0.7), inset 0 1px 0 rgba(255,255,255,0.02);
+      overflow:hidden;
+      position:relative;
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.005));
+      display:flex;
+      align-items:stretch;
+    }
+
+    /* left: canvas area */
+    .canvas-wrap{
+      flex:1 1 0%;
+      position:relative;
+      background: radial-gradient(1200px 600px at 10% 20%, rgba(255,255,255,0.02), transparent 8%),
+                  linear-gradient(180deg, transparent, rgba(0,0,0,0.06));
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+
+    canvas{
+      width:100%;
+      height:100%;
+      display:block;
+      background:transparent;
+    }
+
+    /* right: side panel */
+    .side-panel{
+      width:320px;
+      min-width:240px;
+      padding:18px;
+      box-sizing:border-box;
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-left:1px solid rgba(255,255,255,0.03);
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+
+    .title{
+      font-weight:700;
+      font-size:18px;
+      display:flex;
+      align-items:center;
+      gap:10px;
+    }
+
+    .title .dot{ width:10px;height:10px;border-radius:50%;background:var(--accent); box-shadow:0 0 8px var(--accent); }
+
+    .score-box{
+      background:var(--hud);
+      padding:12px;border-radius:10px;
+      display:flex;flex-direction:column;gap:6px;
+    }
+    .score-line{display:flex;justify-content:space-between;align-items:center;font-weight:600}
+    .score-big{font-size:28px;color:#fff}
+
+    .controls{display:flex;gap:8px;flex-wrap:wrap}
+
+    .btn{
+      background:var(--btn-bg);
+      border:1px solid rgba(255,255,255,0.03);
+      padding:10px 12px;border-radius:10px;color:#fff;cursor:pointer;font-weight:600;
+      transition:all 160ms ease;
+    }
+    .btn:hover{background:var(--btn-hover)}
+    .btn.ghost{background:transparent;border:1px dashed rgba(255,255,255,0.06)}
+    .btn.warn{background:linear-gradient(90deg,#ec5252,#f59e0b); color:#111}
+
+    .hint{font-size:13px;opacity:0.85}
+
+    .mobile-controls{
+      display:flex; gap:12px; justify-content:center; margin-top:auto;
+      padding:10px 0;
+    }
+    .control-pad{display:flex; gap:12px; align-items:center;}
+    .control-button{
+      width:72px;height:56px;border-radius:12px;background:var(--btn-bg);display:flex;align-items:center;justify-content:center;font-size:22px;
+      user-select:none;
+      -webkit-user-select:none;
+      touch-action:manipulation;
+    }
+    .control-button:active{transform:translateY(2px)}
+
+    /* overlay */
+    .overlay{
+      position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+      pointer-events:none;
+    }
+    .overlay .panel{
+      pointer-events:auto;
+      background:linear-gradient(180deg, rgba(0,0,0,0.55), rgba(0,0,0,0.6));
+      padding:26px;border-radius:14px;text-align:center;backdrop-filter:blur(6px);
+    }
+
+    .small{font-size:12px;opacity:0.85}
+    footer{position:absolute;left:12px;bottom:10px;font-size:12px;opacity:0.7}
+    @media (max-width:920px){
+      .game-shell{flex-direction:column;height:88vh;max-width:760px}
+      .side-panel{width:100%;min-width:unset;border-left:0;border-top:1px solid rgba(255,255,255,0.03)}
+      .mobile-controls{display:flex}
+    }
+  </style>
+</head>
+<body>
+
+  <div class="game-shell" id="gameShell" role="application" aria-label="Infinite Car Racer">
+    <div class="canvas-wrap">
+      <canvas id="gameCanvas" tabindex="0" aria-label="Game canvas"></canvas>
+
+      <div class="overlay" id="overlay" aria-hidden="true">
+        <!-- overlay content populated dynamically -->
+      </div>
+
+    </div>
+
+    <aside class="side-panel" aria-hidden="false">
+      <div class="title"><span class="dot"></span> Infinite Car Racer</div>
+
+      <div class="score-box" aria-live="polite">
+        <div class="score-line"><div class="small">Score</div><div class="score-big" id="scoreText">0</div></div>
+        <div class="score-line"><div class="small">Best</div><div id="bestText">0</div></div>
+      </div>
+
+      <div class="controls">
+        <button class="btn" id="pauseBtn">Pause</button>
+        <button class="btn" id="restartBtn">Restart</button>
+        <button class="btn ghost" id="soundBtn">Sound: On</button>
+      </div>
+
+      <div style="margin-top:8px" class="hint">
+        Avoid other cars and collect distance. Game speeds up gradually.
+      </div>
+
+      <div style="flex:1"></div>
+
+      <div class="mobile-controls" role="group" aria-label="Mobile controls">
+        <div class="control-pad">
+          <div class="control-button" id="leftBtn">◀</div>
+          <div class="control-button" id="rightBtn">▶</div>
+        </div>
+      </div>
+
+      <footer>Tip: Hold arrows for repeated moves. Built with canvas — no downloads.</footer>
+    </aside>
+  </div>
+
+<script>
+/* -------------------------
+   Infinite Car Racer - Corrected JS
+   Single-file, no external deps
+   ------------------------- */
+
+(() => {
+  // DOM
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d', { alpha: true });
+  const overlay = document.getElementById('overlay');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const soundBtn = document.getElementById('soundBtn');
+  const scoreText = document.getElementById('scoreText');
+  const bestText = document.getElementById('bestText');
+  const leftBtn = document.getElementById('leftBtn');
+  const rightBtn = document.getElementById('rightBtn');
+
+  // Game state
+  const G = {
+    width: 800, height: 600,
+    lanes: 3,
+    laneWidth: 0,
+    roadMargin: 72,
+    roadColor: '#25272b',
+    grassColor: '#0f7a1a',
+    player: { lane: 1, w: 52, h: 90, x: 0, y: 0, targetX: null },
+    obstacles: [],
+    running: false,
+    gameOver: false,
+    distance: 0,
+    baseSpeed: 300, speed: 300,
+    spawnTimer: 0, spawnInterval: 1200,
+    lastTime: 0,
+    difficultyTimer: 0,
+    soundOn: true,
+  };
+
+  // Best score persistence
+  let best = 0;
+  try { best = parseInt(localStorage.getItem('icr_best') || '0', 10) || 0; } catch(e){ best = 0; }
+  bestText.textContent = best;
+
+  // Audio
+  let audioCtx = null;
+  function ensureAudio(){
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  function playClick(freq=440, duration=0.06, type='sine'){
+    if (!G.soundOn) return;
+    ensureAudio();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.value = 0.0001;
+    o.connect(g); g.connect(audioCtx.destination);
+    const t = audioCtx.currentTime;
+    g.gain.linearRampToValueAtTime(0.12, t+0.01);
+    o.start(t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    o.stop(t + duration + 0.02);
+  }
+  function playCrash(){
+    if (!G.soundOn) return;
+    ensureAudio();
+    const bufferSize = 2 * audioCtx.sampleRate;
+    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++){
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.08));
+    }
+    const src = audioCtx.createBufferSource();
+    src.buffer = buffer;
+    const g = audioCtx.createGain(); g.gain.value = 0.6;
+    src.connect(g); g.connect(audioCtx.destination);
+    src.start();
+  }
+
+  // Resize / DPI
+  function resizeCanvas(){
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // ensure non-zero rect (use fallback)
+    const w = Math.max(320, rect.width || 800);
+    const h = Math.max(320, rect.height || 600);
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    G.width = w;
+    G.height = h;
+    const roadWidth = Math.max(260, G.width - G.roadMargin * 2);
+    G.laneWidth = roadWidth / G.lanes;
+    G.player.y = G.height - G.player.h - 28;
+    positionPlayer(G.player.lane, true);
+  }
+  window.addEventListener('resize', resizeCanvas);
+
+  function positionPlayer(lane, immediate=false){
+    const left = (G.width - G.laneWidth * G.lanes) / 2;
+    const targetX = left + lane * G.laneWidth + (G.laneWidth - G.player.w) / 2;
+    if (immediate) {
+      G.player.x = targetX;
+      G.player.targetX = null;
+    } else {
+      G.player.targetX = targetX;
+    }
+  }
+
+  // Spawning obstacles
+  function spawnObstacle(){
+    const lane = Math.floor(Math.random() * G.lanes);
+    const w = Math.max(36, G.laneWidth * 0.64);
+    const h = 70 + Math.random() * 60;
+    const left = (G.width - G.laneWidth * G.lanes) / 2;
+    const x = left + lane * G.laneWidth + (G.laneWidth - w) / 2;
+    const y = -h - 20;
+    const colors = ['#c0392b','#e67e22','#2980b9','#8e44ad','#7f8c8d'];
+    const color = colors[Math.floor(Math.random() * colors.length)];
+    const obstacle = { x, y, w, h, lane, speedMult: 1 + Math.random() * 0.25, color };
+    G.obstacles.push(obstacle);
+  }
+
+  // Collision helper
+  function rectsIntersect(a,b){
+    return !(a.x + a.w < b.x || a.x > b.x + b.w || a.y + a.h < b.y || a.y > b.y + b.h);
+  }
+
+  // Input
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') movePlayer(-1);
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') movePlayer(1);
+    if (e.key === ' ' || e.code === 'Space') togglePause();
+  });
+
+  // Touch swipe
+  let touchStartX = null;
+  window.addEventListener('touchstart', (e) => {
+    if (!e.touches || e.touches.length === 0) return;
+    touchStartX = e.touches[0].clientX;
+  }, {passive:true});
+  window.addEventListener('touchend', (e) => {
+    if (touchStartX == null) return;
+    const endX = (e.changedTouches && e.changedTouches[0].clientX) || touchStartX;
+    const dx = endX - touchStartX;
+    if (Math.abs(dx) > 30) movePlayer(dx < 0 ? -1 : 1);
+    touchStartX = null;
+  });
+
+  // Buttons
+  leftBtn.addEventListener('pointerdown', ()=> { movePlayer(-1); playClick(360,0.05); });
+  rightBtn.addEventListener('pointerdown', ()=> { movePlayer(1); playClick(540,0.05); });
+  pauseBtn.addEventListener('click', togglePause);
+  restartBtn.addEventListener('click', ()=> { resetGame(); startGame(); });
+  soundBtn.addEventListener('click', ()=> {
+    G.soundOn = !G.soundOn;
+    soundBtn.textContent = 'Sound: ' + (G.soundOn ? 'On' : 'Off');
+    playClick(660,0.04);
+  });
+
+  // Move player
+  function movePlayer(dir){
+    if (!G.running || G.gameOver) return;
+    G.player.lane = Math.max(0, Math.min(G.lanes - 1, G.player.lane + dir));
+    positionPlayer(G.player.lane);
+    playClick(520 + dir * 40, 0.04);
+  }
+
+  // Pause / Resume
+  function togglePause(){
+    if (G.gameOver) return;
+    if (G.running) {
+      // pause
+      G.running = false;
+      pauseBtn.textContent = 'Resume';
+      showPauseOverlay();
+      playClick(240,0.06);
+    } else {
+      // resume
+      resumeGame();
+    }
+  }
+
+  function resumeGame(){
+    if (G.gameOver) return;
+    G.running = true;
+    pauseBtn.textContent = 'Pause';
+    hideOverlay();
+    lastTime = performance.now();
+    requestAnimationFrame(loop);
+    playClick(880,0.04);
+  }
+
+  // Overlay helpers
+  function showPauseOverlay(){
+    overlay.style.pointerEvents = 'auto';
+    overlay.innerHTML = `
+      <div class="panel">
+        <div style="font-size:20px;font-weight:700;margin-bottom:8px">PAUSED</div>
+        <div style="display:flex;gap:10px;justify-content:center">
+          <button id="overlayResume" class="btn">Resume</button>
+          <button id="overlayRestart" class="btn">Restart</button>
+        </div>
+      </div>`;
+    const resumeBtn = document.getElementById('overlayResume');
+    const restartBtnO = document.getElementById('overlayRestart');
+    resumeBtn && resumeBtn.addEventListener('click', ()=> { resumeGame(); });
+    restartBtnO && restartBtnO.addEventListener('click', ()=> { resetGame(); startGame(); });
+  }
+
+  function showStartOverlay(){
+    overlay.style.pointerEvents = 'auto';
+    overlay.innerHTML = `
+      <div class="panel">
+        <div style="font-size:20px;font-weight:700;margin-bottom:8px">Infinite Car Racer</div>
+        <div class="small" style="margin-bottom:16px">Use ← → or A / D keys. Tap arrows on mobile. Space to pause.</div>
+        <div style="display:flex;gap:10px;justify-content:center">
+          <button id="overlayStart" class="btn">Start</button>
+          <button id="overlayHow" class="btn ghost">How to play</button>
+        </div>
+      </div>`;
+    const startBtn = document.getElementById('overlayStart');
+    const howBtn = document.getElementById('overlayHow');
+    startBtn && startBtn.addEventListener('click', ()=> { resetGame(); startGame(); });
+    howBtn && howBtn.addEventListener('click', ()=> {
+      alert('Controls:\\n• Left / Right arrow keys or A / D\\n• On mobile: tap arrows or swipe\\n• Space to pause\\nAvoid obstacles and survive as long as possible. Good luck!');
+    });
+  }
+
+  function showGameOverOverlay(score){
+    overlay.style.pointerEvents = 'auto';
+    overlay.innerHTML = `
+      <div class="panel">
+        <div style="font-size:22px;font-weight:700;margin-bottom:6px">GAME OVER</div>
+        <div style="margin-bottom:12px">Score: ${score} • Best: ${best}</div>
+        <div style="display:flex;gap:10px;justify-content:center">
+          <button id="overlayPlayAgain" class="btn">Play Again</button>
+          <button id="overlayClose" class="btn">Close</button>
+        </div>
+      </div>`;
+    const playAgain = document.getElementById('overlayPlayAgain');
+    const closeBtn = document.getElementById('overlayClose');
+    playAgain && playAgain.addEventListener('click', ()=> { resetGame(); startGame(); });
+    closeBtn && closeBtn.addEventListener('click', ()=> { overlay.style.pointerEvents='none'; overlay.innerHTML=''; });
+  }
+
+  function hideOverlay(){
+    overlay.style.pointerEvents = 'none';
+    overlay.innerHTML = '';
+  }
+
+  // Start / Reset / Game over
+  function resetGame(){
+    G.obstacles.length = 0;
+    G.distance = 0;
+    G.speed = G.baseSpeed;
+    G.spawnTimer = 0;
+    G.gameOver = false;
+    G.running = false;
+    G.player.lane = Math.floor(G.lanes / 2);
+    positionPlayer(G.player.lane, true);
+    scoreText.textContent = '0';
+    pauseBtn.textContent = 'Pause';
+    hideOverlay();
+  }
+
+  function startGame(){
+    resetGame();
+    G.running = true;
+    lastTime = performance.now();
+    requestAnimationFrame(loop);
+    playClick(820,0.04);
+  }
+
+  function handleGameOver(){
+    const sc = Math.floor(G.distance / 10);
+    if (sc > best) {
+      best = sc;
+      bestText.textContent = best;
+      try { localStorage.setItem('icr_best', String(best)); } catch(e){}
+    }
+    G.gameOver = true;
+    G.running = false;
+    pauseBtn.textContent = 'Pause';
+    playCrash();
+    showGameOverOverlay(sc);
+  }
+
+  // Main loop
+  let lastTime = 0;
+  function loop(now){
+    const dt = Math.min(40, now - lastTime) / 1000;
+    lastTime = now;
+
+    if (G.running && !G.gameOver) {
+      // update
+      G.distance += G.speed * dt;
+      G.spawnTimer += dt * 1000;
+      G.difficultyTimer += dt;
+
+      // difficulty increment
+      if (G.difficultyTimer > 2.0) {
+        G.speed += 1.6;
+        G.difficultyTimer = 0;
+      }
+
+      const spawnInterval = Math.max(420, G.spawnInterval - Math.min(700, (G.speed - G.baseSpeed)));
+      if (G.spawnTimer > spawnInterval) {
+        spawnObstacle();
+        G.spawnTimer = 0;
+      }
+
+      for (let i = G.obstacles.length - 1; i >= 0; i--) {
+        const o = G.obstacles[i];
+        o.y += (G.speed * o.speedMult) * dt;
+        if (o.y > G.height + 200) G.obstacles.splice(i,1);
+      }
+
+      // smooth player x
+      if (G.player.targetX !== null) {
+        const dx = G.player.targetX - G.player.x;
+        G.player.x += dx * Math.min(1, dt * 12);
+        if (Math.abs(dx) < 0.5) { G.player.x = G.player.targetX; G.player.targetX = null; }
+      }
+
+      // collision check
+      for (const o of G.obstacles) {
+        if (rectsIntersect({x:o.x,y:o.y,w:o.w,h:o.h}, {x:G.player.x,y:G.player.y,w:G.player.w,h:G.player.h})) {
+          handleGameOver();
+          break;
+        }
+      }
+
+      // update score UI
+      const sc = Math.floor(G.distance / 10);
+      scoreText.textContent = sc;
+    }
+
+    render();
+
+    if (G.running) requestAnimationFrame(loop);
+  }
+
+  // Rendering helpers
+  function render(){
+    const W = G.width, H = G.height;
+    ctx.clearRect(0,0,W,H);
+
+    // background grass
+    ctx.fillStyle = G.grassColor;
+    ctx.fillRect(0,0,W,H);
+
+    const roadWidth = G.laneWidth * G.lanes;
+    const roadLeft = (W - roadWidth) / 2;
+    const roadRight = roadLeft + roadWidth;
+
+    // road shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(roadLeft - 14, 0, roadWidth + 28, H);
+
+    // road
+    ctx.fillStyle = G.roadColor;
+    ctx.fillRect(roadLeft, 0, roadWidth, H);
+
+    // side stripes
+    ctx.globalAlpha = 0.09;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(roadLeft - 6, 0, 6, H);
+    ctx.fillRect(roadRight, 0, 6, H);
+    ctx.globalAlpha = 1;
+
+    // lane dashed
+    const dashH = 38, gapH = 32, pattern = dashH + gapH;
+    const offset = (G.distance / 7) % pattern;
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'butt';
+    for (let i=1;i<G.lanes;i++){
+      const x = roadLeft + i * G.laneWidth;
+      ctx.beginPath();
+      for (let y = -pattern; y < H + pattern; y += pattern) {
+        ctx.moveTo(x, y + offset);
+        ctx.lineTo(x, y + offset + dashH);
+      }
+      ctx.stroke();
+    }
+
+    // roadside trees
+    for (let t = 0; t < 10; t++) {
+      const tx = (t % 2 === 0) ? roadLeft - 38 : roadRight + 38;
+      const ty = (t * 160) - ((G.distance / 2) % 160);
+      drawTree(tx, ty, 28, 36);
+    }
+
+    // obstacles
+    for (const o of G.obstacles) drawCar(o.x, o.y, o.w, o.h, o.color, false);
+
+    // player
+    drawCar(G.player.x, G.player.y, G.player.w, G.player.h, '#1abc9c', true);
+
+    // HUD
+    ctx.fillStyle = 'rgba(0,0,0,0.48)';
+    ctx.fillRect(12, 12, 160, 56);
+    ctx.fillStyle = '#fff';
+    ctx.font = '600 16px Inter, Arial';
+    ctx.fillText('Score', 24, 34);
+    ctx.font = '700 22px Inter, monospace';
+    ctx.fillText(scoreText.textContent, 24, 56);
+    ctx.font = '14px Inter, Arial';
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillText('Best: ' + bestText.textContent, 110, 56);
+
+    if (!G.running && !G.gameOver) {
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.fillRect(0,0,W,H);
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.font = '700 36px Inter, Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText('PAUSED', W/2, H/2);
+      ctx.textAlign = 'start';
+    }
+  }
+
+  // small drawing utils
+  function roundRectPath(x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawCar(x,y,w,h,color,hasShine) {
+    ctx.save();
+    roundRectPath(x, y, w, h, 10);
+    ctx.fillStyle = color;
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    roundRectPath(x + w*0.12, y + h*0.12, w*0.76, h*0.36, 6);
+    ctx.fill();
+
+    const wheelW = Math.max(8, w * 0.16);
+    const wheelH = Math.max(8, h * 0.14);
+    ctx.fillStyle = '#111';
+    ctx.fillRect(x + w*0.08, y + h - wheelH/2, wheelW, wheelH);
+    ctx.fillRect(x + w - w*0.08 - wheelW, y + h - wheelH/2, wheelW, wheelH);
+
+    if (hasShine) {
+      const g = ctx.createLinearGradient(x, y, x + w, y);
+      g.addColorStop(0, 'rgba(255,255,255,0.08)');
+      g.addColorStop(0.6, 'rgba(255,255,255,0.02)');
+      ctx.fillStyle = g;
+      roundRectPath(x + 6, y + 8, w - 12, h / 2.2, 6);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawTree(x,y,w,h){
+    ctx.save();
+    ctx.fillStyle = '#5b3a29';
+    ctx.fillRect(x - w*0.08, y + h*0.44, w*0.16, h*0.56);
+    ctx.fillStyle = '#0ea34a';
+    ctx.beginPath();
+    ctx.ellipse(x, y + h*0.2, w, h*0.6, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Init
+  resizeCanvas();
+  resetGame();
+  showStartOverlay();
+
+  // autofocus for keyboard
+  canvas.addEventListener('click', ()=> { try { canvas.focus(); } catch(e){} });
+
+  // Expose debug object
+  window.ICR = { G, startGame, resetGame, resizeCanvas };
+
+})();
+</script>
+
+</body>
+</html>

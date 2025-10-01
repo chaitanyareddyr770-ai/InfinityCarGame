@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Weather Forecasting App</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(to bottom, #4facfe, #00f2fe);
+      color: white;
+      text-align: center;
+    }
+    header {
+      padding: 15px;
+      background: rgba(0,0,0,0.3);
+      font-size: 1.4em;
+      font-weight: bold;
+    }
+    .weather-box {
+      margin: 30px auto;
+      padding: 20px;
+      width: 90%;
+      max-width: 400px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+    }
+    input {
+      padding: 10px;
+      width: 70%;
+      border: none;
+      border-radius: 8px;
+      margin-bottom: 15px;
+    }
+    button {
+      padding: 10px 15px;
+      border: none;
+      border-radius: 8px;
+      background: #ff9800;
+      color: white;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .details {
+      margin-top: 20px;
+      font-size: 1.1em;
+      line-height: 1.6em;
+    }
+  </style>
+</head>
+<body>
+  <header>🌍 Real-Time Weather Forecast</header>
+
+  <div class="weather-box">
+    <input type="text" id="cityInput" placeholder="Enter city name">
+    <button onclick="getWeather()">Search</button>
+    <button onclick="getLocationWeather()">📍 Auto Location</button>
+
+    <div id="weatherResult" class="details">Weather data will appear here...</div>
+  </div>
+
+  <script>
+    const apiKey ="ec69cb2048a00458f37c34afda9c028d"; // 🔑 Replace with your OpenWeatherMap API key
+
+    async function fetchWeather(city) {
+      try {
+        let url = `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric`;
+        let response = await fetch(url);
+        let data = await response.json();
+
+        if (data.cod !== 200) {
+          document.getElementById("weatherResult").innerHTML = "❌ City not found!";
+          return;
+        }
+
+        showWeather(data);
+      } catch (error) {
+        document.getElementById("weatherResult").innerHTML = "⚠️ Error fetching data";
+      }
+    }
+
+    function showWeather(data) {
+      let html = `
+        <h2>${data.name}, ${data.sys.country}</h2>
+        <p>🌡 Temp: ${data.main.temp}°C</p>
+        <p>☁️ Condition: ${data.weather[0].description}</p>
+        <p>💧 Humidity: ${data.main.humidity}%</p>
+        <p>🌬 Wind: ${data.wind.speed} m/s</p>
+        <p>🌅 Sunrise: ${new Date(data.sys.sunrise*1000).toLocaleTimeString()}</p>
+        <p>🌇 Sunset: ${new Date(data.sys.sunset*1000).toLocaleTimeString()}</p>
+        <p>⏱ Updated: ${new Date().toLocaleTimeString()}</p>
+      `;
+      document.getElementById("weatherResult").innerHTML = html;
+    }
+
+    function getWeather() {
+      let city = document.getElementById("cityInput").value;
+      if(city) {
+        fetchWeather(city);
+      }
+    }
+
+    function getLocationWeather() {
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(async (pos) => {
+          let lat = pos.coords.latitude;
+          let lon = pos.coords.longitude;
+          let url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`;
+          let response = await fetch(url);
+          let data = await response.json();
+          showWeather(data);
+        });
+      }
+    }
+
+    // Auto update every 30 seconds
+    setInterval(() => {
+      let city = document.getElementById("cityInput").value;
+      if(city) fetchWeather(city);
+    }, 30000);
+  </script>
+</body>
+</html>
